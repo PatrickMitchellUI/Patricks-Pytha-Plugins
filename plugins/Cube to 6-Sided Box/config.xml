@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plugin xmlns="http://xmlns.pytha.com/plugin_config/1.0">
+  <header>
+    <guid>ac2e371f-f825-44fe-81f7-82e2a0608600</guid>
+    <version>1.0</version>
+    <pytha-version>26.0</pytha-version>
+    <name>Cube to 6-Sided Box</name>
+    <description>Converts a reference cube/block into a six-panel carcass (Bottom, Top, Left, Right, Back, Front) at a chosen material thickness, with configurable panel jointing order.</description>
+    <licensing>Information about the licensing terms goes here.</licensing>
+  </header>
+  <extension type="function">
+    <entry-point>main</entry-point>
+    <caption>Cube to 6-Sided Box</caption>
+    <description>Converts a reference cube into a six-panel carcass.</description>
+    <help-file>help.html</help-file>
+  </extension>
+</plugin>
