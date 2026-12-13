@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plugin xmlns="http://xmlns.pytha.com/plugin_config/1.0">
+  <header>
+    <guid>9230fe39-9110-4825-89c1-58b10eac1a4e</guid>
+    <version>1.0</version>
+    <pytha-version>26.0</pytha-version>
+    <name>Block to Standard Kicker</name>
+    <description>Converts a reference block into a standard toe-kick frame (front face/structural, back rail, L-shaped end and internal ribs), with Type Automatic-ready naming.</description>
+    <licensing>Information about the licensing terms goes here.</licensing>
+  </header>
+  <extension type="function">
+    <entry-point>main</entry-point>
+    <caption>Block to Standard Kicker</caption>
+    <description>Converts a reference block into a standard toe-kick frame.</description>
+    <help-file>help.html</help-file>
+  </extension>
+</plugin>
