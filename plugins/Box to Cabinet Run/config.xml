@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plugin xmlns="http://xmlns.pytha.com/plugin_config/1.0">
+  <header>
+    <guid>b024e70d-8268-405f-aae0-9afa7473308d</guid>
+    <version>1.0</version>
+    <pytha-version>26.0</pytha-version>
+    <name>Box to Cabinet Run</name>
+    <description>Divides a reference block into a run of individually-configurable cabinets sitting on one continuous kicker and benchtop. Built with Claude (Anthropic) for Patrick / joinery-ops, Aug 2026 -- replaces a broken prior "Cabinet from Box" run-splitting tool. Widths always sum exactly to the block length (no gaps); kicker ribs auto-place at every cabinet junction; naming follows Willy's Workshop Manual (End/Top/Bottom/Door LH/Door RH etc).</description>
+    <licensing>Internal shop tool -- not for redistribution outside joinery-ops.</licensing>
+  </header>
+  <extension type="function">
+    <entry-point>main</entry-point>
+    <caption>Box to Cabinet Run</caption>
+    <description>Converts a reference block into a run of cabinets on a shared kicker.</description>
+    <help-file>help.html</help-file>
+  </extension>
+  <extension type="edit">
+    <id>cabinet_run_history</id>
+    <entry-point>edit_cabinet_run</entry-point>
+    <help-file>help.html</help-file>
+  </extension>
+</plugin>
