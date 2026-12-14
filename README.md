@@ -36,13 +36,11 @@
 ### Door Gap Wizard
 
 Select a run of doors or drawer fronts and set the gaps between them. Panels
-grow or shrink about their own centre at the joints, and the open edges are set
-to a reveal **measured from the carcass behind them**, which the plugin finds by
-itself.
-
-- **Presets:** *Shop standard* (1.5 between, 1.5 to the carcass), *Tight*, *Wide*, or *Custom*
+grow or shrink about their own centre. The plugin finds the extremities of the run and allows for separate settings for the reveal
+#### Features
+- **Presets:** *Shop standard* Allows for setting a standard gap the plugin will apply on first run, *Tight*, *Wide*, or *Custom* may be useful presets for other scenarios
 - **Open edges:** *Half the gap*, *Equal* (same as the gap), *Flush*, or a custom reveal for ends and top / bottom
-- **Inset or overlay:** reveals are measured from the end panel beside an inset door, or the carcass behind an overlay door
+- **Inset or overlay:** Plugin dynamically finds carcass extremities and end panels for simple adjustment of inset or overlay setups
 - **Sizes in the model:** dimension-style lines show every reveal, size and gap while you edit; OK removes them
 - **Live preview:** every change applies straight away; *Back to original* undoes it all
 - **Edit later:** select any panel of the set and press *Edit* to reopen the whole set
@@ -53,11 +51,11 @@ scales the part, which would distort existing machining.
 
 [Full notes →](plugins/Door%20Gap%20Wizard/README.md)
 
-### Box to Cabinet Run
+### Box to Cabinet Run *WIP MAY BE DEPRECIATED*
 
 Pick a block and divide it into a run of cabinets that always adds up exactly,
 with no gaps. Widening one cabinet takes the width from its neighbours.
-
+### Features
 - **Shared:** one continuous kicker (a rib at every cabinet joint and both ends) and one benchtop
 - **Per cabinet:** width, front type (open, left or right door, double door, drawer) and shelves
 - **Thicknesses:** carcass, door and benchtop set separately
