@@ -20,7 +20,7 @@
 
 | Name | What it does | Version | Safety Level |
 |---|---|:---:|:---:|
-| [**Door Gap Wizard**](plugins/Door%20Gap%20Wizard/) | Sets the gaps between doors and drawer fronts, and the reveals to the carcass, in one live dialog | v0.4.1 | ✅ |
+| [**Door Gap Wizard**](plugins/Door%20Gap%20Wizard/) | Sets the gaps between doors and drawer fronts, and the reveals to the carcass, in one live dialog | v0.5.1 | ✅ |
 | [**Box to Cabinet Run**](plugins/Box%20to%20Cabinet%20Run/) | Splits a block into a run of cabinets on one kicker and one benchtop, each cabinet configurable | v1.1 | ❌ |
 | [**Block to Standard Kicker**](plugins/Block%20to%20Standard%20Kicker/) | Turns a block into a toe-kick ladder frame with L-shaped ribs, named for Type Automatic | v1.0 | ✅ |
 | [**Block to Joinery Wall**](plugins/Block%20to%20Joinery%20Wall/) | Turns a block into a framed stud wall with optional face skins and holes through the ribs | v1.0 | ✅ |
@@ -41,7 +41,9 @@ to a reveal **measured from the carcass behind them**, which the plugin finds by
 itself.
 
 - **Presets:** *Shop standard* (1.5 between, 1.5 to the carcass), *Tight*, *Wide*, or *Custom*
-- **Open edges:** *Half the gap*, *Flush*, or a custom reveal for ends and top / bottom
+- **Open edges:** *Half the gap*, *Equal* (same as the gap), *Flush*, or a custom reveal for ends and top / bottom
+- **Inset or overlay:** reveals are measured from the end panel beside an inset door, or the carcass behind an overlay door
+- **Sizes in the model:** dimension-style lines show every reveal, size and gap while you edit; OK removes them
 - **Live preview:** every change applies straight away; *Back to original* undoes it all
 - **Edit later:** select any panel of the set and press *Edit* to reopen the whole set
 - **No drift:** gaps are always worked out from the drawn sizes, so repeated changes never add up

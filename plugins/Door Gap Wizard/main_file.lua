@@ -1,4 +1,4 @@
--- Door Gap Wizard (v0.4.1)
+-- Door Gap Wizard (v0.5.1)
 -- ---------------------------------------------------------------------
 -- Select a set of door / drawer-front panels and set the gap between
 -- them. A panel with neighbours on both sides grows or shrinks EQUALLY
@@ -72,7 +72,7 @@ local PRESETS_KEY  = "door_gaps_presets"
 -- Presets in millimetres. reveal: "half" | "flush" | number (custom).
 -- Slot 1 is the shop standard; "Save as shop standard" overwrites it.
 local DEFAULT_PRESETS = {
-    { name = "Shop standard", side = 1.5, stack = 1.5, reveal = 1.5 },
+    { name = "Shop standard", side = 1.5, stack = 1.5, reveal = "equal" },
     { name = "Tight",         side = 2, stack = 2, reveal = "half" },
     { name = "Wide",          side = 4, stack = 4, reveal = "half" },
 }
@@ -83,6 +83,8 @@ local DEFAULT_GAP_STACK_MM = 1.5
 local DEFAULT_REVEAL_MM    = 1.5   -- and 1.5 at the carcass edges
 local CARCASS_DEPTH_MM     = 50    -- carcass must sit within this behind the panel
 local CARCASS_COVER        = 0.5   -- and cover this share of the panel's other side
+local CARCASS_WINDOW_MM    = 25    -- overlay: carcass outer face at most this far inside the panel edge
+local DIM_OFFSET_MM        = 60    -- size overlay: distance of the lines from the panels
 local SEARCH_DIST_MM       = 100   -- furthest a neighbour can be and still count
 local OVERLAP_TOL_MM       = 2     -- neighbours may overlap this much (drawn slightly proud)
 local MIN_SHARED_MM        = 5     -- shared length in the other in-plane axis to be a neighbour
@@ -180,6 +182,7 @@ local function settings_to_store(data)
         gap_side_m  = units_to_m(data.gap_side),
         gap_stack_m = units_to_m(data.gap_stack),
         reveal_mode = data.reveal_mode,
+        show_dims   = data.show_dims,
         reveal_side_m  = units_to_m(data.reveal_side),
         reveal_stack_m = units_to_m(data.reveal_stack),
         do_side     = data.do_side,
@@ -191,6 +194,7 @@ local function settings_from_store(s, data)
     if type(s) ~= "table" then return end
     if s.gap_side_m  then data.gap_side  = m_to_units(s.gap_side_m)  end
     if s.gap_stack_m then data.gap_stack = m_to_units(s.gap_stack_m) end
+    if s.show_dims ~= nil then data.show_dims = s.show_dims end
     if s.reveal_mode then data.reveal_mode = s.reveal_mode
     elseif s.reveal_half ~= nil then data.reveal_mode = s.reveal_half and "half" or "custom" end
     if s.reveal_side_m  then data.reveal_side  = m_to_units(s.reveal_side_m)  end
@@ -203,7 +207,8 @@ local function default_data()
     return {
         gap_side  = mm_units(DEFAULT_GAP_SIDE_MM),
         gap_stack = mm_units(DEFAULT_GAP_STACK_MM),
-        reveal_mode  = "custom",
+        reveal_mode  = "equal",
+        show_dims    = true,
         reveal_side  = mm_units(DEFAULT_REVEAL_MM),
         reveal_stack = mm_units(DEFAULT_REVEAL_MM),
         do_side   = true,
@@ -266,21 +271,39 @@ local function find_carcass(panels)
         for k = 1, 2 do
             local a, b = p.axes[k], p.axes[3 - k]
             local need = (p.base.max[b] - p.base.min[b]) * CARCASS_COVER
-            local lo, hi
+            local window = mm_units(CARCASS_WINDOW_MM)
+            local lo, hi           -- overlay: outer face of a part behind the panel
+            local in_lo, in_hi     -- inset: inner face of a part beside it, in its plane
             for _, c in ipairs(others) do
                 local t_overlap = shared_len(p.base.min[t], p.base.max[t], c.min[t], c.max[t])
                 local t_gap = interval_gap(p.base.min[t], p.base.max[t], c.min[t], c.max[t])
-                if t_overlap <= tiny and t_gap <= depth
-                    and shared_len(p.base.min[b], p.base.max[b], c.min[b], c.max[b]) >= need then
-                    -- reaches the panel's minus edge from no further than `reach` outside it
-                    if c.max[a] > p.base.min[a] + tiny and c.min[a] >= p.base.min[a] - reach then
-                        lo = lo and math.min(lo, c.min[a]) or c.min[a]
-                    end
-                    if c.min[a] < p.base.max[a] - tiny and c.max[a] <= p.base.max[a] + reach then
-                        hi = hi and math.max(hi, c.max[a]) or c.max[a]
+                if shared_len(p.base.min[b], p.base.max[b], c.min[b], c.max[b]) >= need then
+                    if t_overlap > tiny then
+                        -- in the panel's own plane: an inset door's end panel, top, bottom
+                        if c.max[a] <= p.base.min[a] + tiny and c.max[a] >= p.base.min[a] - reach then
+                            in_lo = in_lo and math.max(in_lo, c.max[a]) or c.max[a]
+                        end
+                        if c.min[a] >= p.base.max[a] - tiny and c.min[a] <= p.base.max[a] + reach then
+                            in_hi = in_hi and math.min(in_hi, c.min[a]) or c.min[a]
+                        end
+                    elseif t_gap <= depth then
+                        -- behind the panel: overlay. Only parts whose outer face is
+                        -- at the panel's edge (within `window` inside it, `reach`
+                        -- outside), so a division further along never counts (v0.5 bug)
+                        p.front = (c.min[t] >= p.base.max[t] - tiny) and "min" or "max"
+                        if c.max[a] > p.base.min[a] + tiny and c.min[a] >= p.base.min[a] - reach
+                            and c.min[a] <= p.base.min[a] + window then
+                            lo = lo and math.min(lo, c.min[a]) or c.min[a]
+                        end
+                        if c.min[a] < p.base.max[a] - tiny and c.max[a] <= p.base.max[a] + reach
+                            and c.max[a] >= p.base.max[a] - window then
+                            hi = hi and math.max(hi, c.max[a]) or c.max[a]
+                        end
                     end
                 end
             end
+            -- an inset frame beside the panel wins over parts behind it
+            lo, hi = in_lo or lo, in_hi or hi
             p.carcass[a] = { lo = lo, hi = hi }
         end
     end
@@ -359,10 +382,12 @@ end
 local function reveal_for(data, which)
     if which == "side" then
         if data.reveal_mode == "half" then return data.gap_side / 2 end
+        if data.reveal_mode == "equal" then return data.gap_side end
         if data.reveal_mode == "flush" then return 0 end
         return data.reveal_side
     end
     if data.reveal_mode == "half" then return data.gap_stack / 2 end
+    if data.reveal_mode == "equal" then return data.gap_stack end
     if data.reveal_mode == "flush" then return 0 end
     return data.reveal_stack
 end
@@ -426,6 +451,117 @@ local function box_to_m(b)
              max = { units_to_m(b.max[1]), units_to_m(b.max[2]), units_to_m(b.max[3]) } }
 end
 
+-- ---------------------------------------------------------------------
+-- size overlay: dimension-style lines drawn over the model while the
+-- dialog is open (pyux.highlight_line, V26). They are display-only, not
+-- model elements, so nothing is ever left in the model; OK clears them.
+-- (Real dimension elements, pydim.*, need PYTHA V27.)
+-- ---------------------------------------------------------------------
+local function len_text(v)
+    local t = string.format("%.2f", units_to_m(v) * 1000):gsub("0+$", ""):gsub("%.$", "")
+    return t
+end
+
+local function overlay_line(axis, from, to, level_axis, level, t_axis, t_val, label)
+    if to - from <= 1e-9 then return end
+    local c1, c2 = { 0, 0, 0 }, { 0, 0, 0 }
+    c1[axis], c2[axis] = from, to
+    c1[level_axis], c2[level_axis] = level, level
+    c1[t_axis], c2[t_axis] = t_val, t_val
+    pcall(pyux.highlight_line, c1, c2, { arrow = 2, text = label })
+    return true
+end
+
+-- One chain along `a`: open-edge reveal, panel, gap, panel ... reveal.
+local function draw_chain(list, a, level_axis, level, t, t_val)
+    table.sort(list, function(x, y) return x.now.min[a] < y.now.min[a] end)
+    local count = 0
+    local first, last = list[1], list[#list]
+    local cc = first.carcass and first.carcass[a] or {}
+    if cc.lo and not first.drawn_gap[a].minus then
+        if overlay_line(a, cc.lo, first.now.min[a], level_axis, level, t, t_val, len_text(first.now.min[a] - cc.lo)) then count = count + 1 end
+    end
+    for i, q in ipairs(list) do
+        if overlay_line(a, q.now.min[a], q.now.max[a], level_axis, level, t, t_val, len_text(q.now.max[a] - q.now.min[a])) then count = count + 1 end
+        local nxt = list[i + 1]
+        if nxt then
+            local g = nxt.now.min[a] - q.now.max[a]
+            if g > 1e-9 and g <= mm_units(SEARCH_DIST_MM) then
+                if overlay_line(a, q.now.max[a], nxt.now.min[a], level_axis, level, t, t_val, len_text(g)) then count = count + 1 end
+            end
+        end
+    end
+    cc = last.carcass and last.carcass[a] or {}
+    if cc.hi and not last.drawn_gap[a].plus then
+        if overlay_line(a, last.now.max[a], cc.hi, level_axis, level, t, t_val, len_text(cc.hi - last.now.max[a])) then count = count + 1 end
+    end
+    return count
+end
+
+local function draw_overlay(data)
+    pcall(pyux.clear_highlights)
+    data.overlay_lines = 0
+    if not data.show_dims then return end
+    local off = mm_units(DIM_OFFSET_MM)
+    local near = mm_units(5)
+    local plane_tol = mm_units(PLANE_TOL_MM)
+    for _, p in ipairs(data.panels) do p.now = box_of(p.el) end
+
+    -- clusters of panels in one plane with the same axes
+    local planes = {}
+    for _, p in ipairs(data.panels) do
+        if p.now then
+            local t = p.axes[3]
+            local key = p.axes[1] .. p.axes[2] .. t
+            local fv = (p.front == "max") and p.now.max[t] or p.now.min[t]
+            local hit
+            for _, pl in ipairs(planes) do
+                if pl.key == key and math.abs(pl.t_val - fv) <= plane_tol then hit = pl; break end
+            end
+            if not hit then hit = { key = key, t_val = fv, list = {} }; table.insert(planes, hit) end
+            table.insert(hit.list, p)
+        end
+    end
+
+    for _, pl in ipairs(planes) do
+        local a, b, t = pl.list[1].axes[1], pl.list[1].axes[2], pl.list[1].axes[3]
+        -- side-by-side chain along the top of the run: panels whose top is
+        -- the highest top (within 5 mm), i.e. doors plus top drawers
+        if data.do_side then
+            local top = -math.huge
+            for _, p in ipairs(pl.list) do top = math.max(top, p.now.max[b]) end
+            local row = {}
+            for _, p in ipairs(pl.list) do if top - p.now.max[b] <= near then table.insert(row, p) end end
+            data.overlay_lines = data.overlay_lines + draw_chain(row, a, b, top + off, t, pl.t_val)
+        end
+        -- stacked chains: columns of two or more panels (drawer banks), drawn
+        -- just right of the column
+        if data.do_stack then
+            local used = {}
+            for i, p in ipairs(pl.list) do
+                if not used[i] then
+                    local col = { p }
+                    used[i] = true
+                    for j = i + 1, #pl.list do
+                        local q = pl.list[j]
+                        if not used[j] then
+                            local sh = shared_len(p.now.min[a], p.now.max[a], q.now.min[a], q.now.max[a])
+                            if sh >= 0.5 * math.min(p.now.max[a] - p.now.min[a], q.now.max[a] - q.now.min[a]) then
+                                table.insert(col, q); used[j] = true
+                            end
+                        end
+                    end
+                    if #col >= 2 then
+                        local right = -math.huge
+                        for _, q in ipairs(col) do right = math.max(right, q.now.max[a]) end
+                        data.overlay_lines = data.overlay_lines + draw_chain(col, b, a, right + off / 2, t, pl.t_val)
+                    end
+                end
+            end
+        end
+    end
+end
+
 local function apply_all(data)
     local stats = { panels = 0, side_pairs = 0, stack_pairs = 0, ends = 0, uneven = 0, clamped = 0, failed = 0, no_history = 0, no_carcass = 0 }
     local set = {}
@@ -479,6 +615,7 @@ local function apply_all(data)
     end
     pcall(pyio.save_values, SETTINGS_KEY, store)
     data.stats = stats
+    draw_overlay(data)
     return stats
 end
 
@@ -523,6 +660,7 @@ local function preset_text(p)
     local gap = (p.side == p.stack) and fmt_mm(p.side) or (fmt_mm(p.side) .. " / " .. fmt_mm(p.stack))
     local rev
     if p.reveal == "half" then rev = fmt_mm(p.side / 2) .. " reveal"
+    elseif p.reveal == "equal" then rev = fmt_mm(p.side) .. " reveal"
     elseif p.reveal == "flush" then rev = "flush ends"
     else rev = fmt_mm(p.reveal) .. " reveal" end
     return p.name .. ": " .. gap .. " gap, " .. rev
@@ -531,15 +669,23 @@ end
 local function to_mm(v) return units_to_m(v) * 1000 end
 local function same_len(a, b) return math.abs(a - b) < 1e-6 end
 
--- Which preset matches the current settings (nil = Custom).
+-- Reveal (mm) a preset gives for a gap (mm).
+local function preset_reveal(p, gap)
+    if p.reveal == "half" then return gap / 2 end
+    if p.reveal == "equal" then return gap end
+    if p.reveal == "flush" then return 0 end
+    return p.reveal
+end
+
+-- Which preset matches the values in effect (nil = Custom). Compared on the
+-- resulting gaps and reveals, so 1.5 / Equal and 1.5 / Custom 1.5 both match.
 local function matching_preset(data, presets)
+    local gs, gt = to_mm(data.gap_side), to_mm(data.gap_stack)
+    local rs, rt = to_mm(reveal_for(data, "side")), to_mm(reveal_for(data, "stack"))
     for i, p in ipairs(presets) do
-        if same_len(to_mm(data.gap_side), p.side) and same_len(to_mm(data.gap_stack), p.stack) then
-            if (p.reveal == "half" or p.reveal == "flush") and data.reveal_mode == p.reveal then return i end
-            if type(p.reveal) == "number" and data.reveal_mode == "custom"
-                and same_len(to_mm(data.reveal_side), p.reveal) and same_len(to_mm(data.reveal_stack), p.reveal) then
-                return i
-            end
+        if same_len(gs, p.side) and same_len(gt, p.stack)
+            and same_len(rs, preset_reveal(p, p.side)) and same_len(rt, preset_reveal(p, p.stack)) then
+            return i
         end
     end
     return nil
@@ -547,6 +693,7 @@ end
 
 local REVEAL_NOTES = {
     half   = "Ends and top/bottom get half the gap, measured from the carcass.",
+    equal  = "Ends and top/bottom get the same as the gap, measured from the carcass.",
     flush  = "Open edges flush with the carcass (0 reveal).",
     custom = "Reveals measured from the carcass edge behind each end panel.",
 }
@@ -568,8 +715,9 @@ function door_gaps_dialog(dialog, data)
 
     dialog:create_group_box({ 1, 4 }, pyloc "Open edges (ends, top, bottom)")
     local rb_half   = dialog:create_radio_button(1, pyloc "Half the gap")
-    local rb_flush  = dialog:create_linked_radio_button(2, pyloc "Flush")
-    local rb_custom = dialog:create_linked_radio_button({ 3, 4 }, pyloc "Custom")
+    local rb_equal  = dialog:create_linked_radio_button(2, pyloc "Equal")
+    local rb_flush  = dialog:create_linked_radio_button(3, pyloc "Flush")
+    local rb_custom = dialog:create_linked_radio_button(4, pyloc "Custom")
     dialog:create_label(1, pyloc "Ends")
     local rev_side_box = dialog:create_text_box(2, "")
     dialog:create_label(3, pyloc "Top / bottom")
@@ -580,6 +728,7 @@ function door_gaps_dialog(dialog, data)
     local more = dialog:create_foldable_group_box({ 1, 4 }, pyloc "More")
     local do_side_chk  = dialog:create_check_box({ 1, 2 }, pyloc "Side-by-side gaps")
     local do_stack_chk = dialog:create_check_box({ 3, 4 }, pyloc "Stacked gaps")
+    local dims_chk = dialog:create_check_box({ 1, 4 }, pyloc "Show sizes in the model while editing")
     local save_btn = dialog:create_button({ 1, 2 }, pyloc "Save as shop standard")
     dialog:end_group_box()
 
@@ -592,9 +741,14 @@ function door_gaps_dialog(dialog, data)
     -- initial state
     do_side_chk:set_control_checked(data.do_side)
     do_stack_chk:set_control_checked(data.do_stack)
-    rb_half:set_control_checked(data.reveal_mode == "half")
-    rb_flush:set_control_checked(data.reveal_mode == "flush")
-    rb_custom:set_control_checked(data.reveal_mode == "custom")
+    dims_chk:set_control_checked(data.show_dims)
+    local function sync_radios()
+        rb_half:set_control_checked(data.reveal_mode == "half")
+        rb_equal:set_control_checked(data.reveal_mode == "equal")
+        rb_flush:set_control_checked(data.reveal_mode == "flush")
+        rb_custom:set_control_checked(data.reveal_mode == "custom")
+    end
+    sync_radios()
 
     local function fill_presets()
         -- clear_control_items is the current name; reset_content the older one
@@ -645,9 +799,7 @@ function door_gaps_dialog(dialog, data)
         end
         side_box:set_control_text(pyui.format_length(data.gap_side))
         stack_box:set_control_text(pyui.format_length(data.gap_stack))
-        rb_half:set_control_checked(data.reveal_mode == "half")
-        rb_flush:set_control_checked(data.reveal_mode == "flush")
-        rb_custom:set_control_checked(data.reveal_mode == "custom")
+        sync_radios()
         refresh()
     end)
 
@@ -679,11 +831,13 @@ function door_gaps_dialog(dialog, data)
         end
     end
     rb_half:set_on_click_handler(set_mode("half"))
+    rb_equal:set_on_click_handler(set_mode("equal"))
     rb_flush:set_on_click_handler(set_mode("flush"))
     rb_custom:set_on_click_handler(set_mode("custom"))
 
     do_side_chk:set_on_click_handler(function(state) data.do_side = state; refresh() end)
     do_stack_chk:set_on_click_handler(function(state) data.do_stack = state; refresh() end)
+    dims_chk:set_on_click_handler(function(state) data.show_dims = state; refresh() end)
 
     save_btn:set_on_click_handler(function()
         local p = presets[1]
@@ -728,6 +882,9 @@ local function run(parts, seed_settings)
     end
     apply_all(data)
     pyui.run_modal_dialog(door_gaps_dialog, data)
+    -- OK: remove the size overlay. (Cancel ends the plugin without running
+    -- code; any highlight left is display-only and never part of the model.)
+    pcall(pyux.clear_highlights)
 end
 
 function main()

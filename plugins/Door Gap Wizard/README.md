@@ -1,4 +1,4 @@
-# Door Gap Wizard (v0.4)
+# Door Gap Wizard (v0.5.1)
 
 Sets the gap between door and drawer-front panels, and the reveal at the open
 edges. A panel with neighbours on both sides grows or shrinks **equally on
@@ -10,7 +10,7 @@ when the end reveal isn't half the gap.
 1. Run **Door Gap Wizard** and select the fronts (multi-select; groups are
    opened up to their parts).
 2. The dialog applies live:
-   - **Preset**: Shop standard (1.5 between, 1.5 at the carcass edges; the
+   - **Preset**: Shop standard (1.5 between, reveals equal to the gap; the
      default), Tight (2 / 1), Wide (4 / 2), or Custom. The list shows whichever preset matches the current
      values; typing anything else shows Custom.
    - **Gaps**: Side by side and Stacked.
@@ -19,12 +19,16 @@ when the end reveal isn't half the gap.
      face of the part just behind it (the end panel for ends, the top or
      bottom panel for top and bottom). The plugin finds it by scanning the
      model (`pytha.enumerate_parts`), so the carcass doesn't need selecting.
-     - **Half the gap**, **Flush** (0) or **Custom** (type Ends and
-       Top / bottom).
+     - **Half the gap**, **Equal** (same as the gap), **Flush** (0) or
+       **Custom** (type Ends and Top / bottom).
      - No carcass behind an edge (a loose panel): the reveal is measured
        from where the panel was drawn, and the status line counts it.
-   - **More** (folded): which directions to adjust, and **Save as shop
-     standard**, which stores the current values as preset 1 for next time
+   - **Sizes in the model**: while the dialog is open, dimension-style lines
+     show every reveal, panel size and gap along the top of the run, and up the
+     side of any drawer bank, and update live. They're display-only (not
+     model elements), and OK removes them. Turn them off under More.
+   - **More** (folded): which directions to adjust, **Show sizes in the model
+     while editing**, and **Save as shop standard**, which stores the current values as preset 1 for next time
      (a custom reveal is saved as one value for ends and top/bottom).
    - **Back to original** puts every panel back to its drawn size.
 3. OK. To change it later, select any one of the panels and press **Edit**.
@@ -36,11 +40,21 @@ work: the plugin measures the drawn gap and moves each edge by
 
 ## How the carcass is found
 
-A part counts as carcass for an edge when it is not one of the selected
-panels, sits behind the panel (touching or up to 50 mm back, never in the
-panel's own plane) and covers at least half the panel along the other
-direction. So end panels set the ends, top and bottom panels set the top and
-bottom, and a back panel, benchtop, kicker or hinge never does.
+For each open edge (no selected panel beyond it) the plugin looks for the
+carcass part that edge should be measured from. It doesn't need selecting.
+
+- **Inset doors** (in line with the carcass): an unselected part in the
+  panel's own plane, right beside the edge, such as the end panel, top or
+  bottom. The reveal is measured from its **inner** face.
+- **Overlay doors** (in front of the carcass): an unselected part just behind
+  the panel (touching, or up to 50 mm back) whose outer face is at the edge:
+  no more than 25 mm inside it. The reveal is measured from that **outer**
+  face. A division further along the door never counts.
+- In both cases the part must cover at least half the panel along the other
+  direction, so end panels set the ends and top/bottom panels set the top
+  and bottom.
+- Nothing found (a loose panel): the reveal is measured from the drawn edge,
+  and the status line counts it.
 
 ## How neighbours are found
 
@@ -86,5 +100,14 @@ your edit.
 ## Test
 
 ```
-lua5.3 tests/check_door_gaps.lua     # from the repo root; 66 checks
+lua5.3 tests/check_door_gaps.lua     # from the repo root; 81 checks
 ```
+
+## Not possible on V26
+
+- **Real dimension elements** (`pydim.*`) need V27, so the size overlay uses
+  `pyux.highlight_line` lines with text instead.
+- **"OK and run Type automatic":** the V26 Lua API has no call for Type
+  automatic. Its workshop functions cover CAM drilling and grooves, dados and
+  edge banding only. V27 adds `pytha.run_action` (runs the configured Quick
+  Action), which might allow it if Quick Action can be set to Type automatic.
