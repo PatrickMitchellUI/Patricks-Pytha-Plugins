@@ -1,7 +1,8 @@
 # Block to Joinery Wall
 
 Selects a reference block (Length × Depth × Height) and rebuilds it as
-a framed joinery wall out of 16.5mm material: top/bottom plates, ribs,
+a framed joinery wall (16.5mm carcass by default, or 18 / 25 / 33 /
+any custom thickness): top/bottom plates, ribs,
 optional face skins, and optional pass-through holes in the ribs.
 Supports full per-instance editing (re-select an existing wall to
 reopen it with its own remembered settings).
@@ -19,6 +20,10 @@ function-only plugin's would be.
    horizontal axis is *shorter* is treated as depth, the other as
    length (a wall is reliably much longer than it is deep).
 2. A live-preview dialog opens with:
+   - **Carcass thickness** — thickness of the top plate, bottom plate
+     and every rib. Pick 16.5, 18, 25 or 33 (two 16.5 sheets) from the
+     list, or **Custom** and type any size in the box beside it. The
+     face skins keep their own thicknesses.
    - **Number of ribs** — vertical members between the plates (0 =
      bare top/bottom plate pair). Ribs sit at both ends flush with the
      plates, plus evenly spaced between, matching standard stud-wall
@@ -29,7 +34,7 @@ function-only plugin's would be.
      original envelope).
    - **Holes in ribs** on/off + size + quantity + location (Top /
      Middle / Bottom / Spread) — pass-through holes drilled through
-     each rib's 16.5mm *thickness* (not its depth), always clearing
+     each rib's *thickness* (not its depth), always clearing
      the top/bottom plates by at least 100mm regardless of location.
 3. To **edit** an existing wall later: select its group and re-run
    the plugin's edit action — it reopens the dialog with that wall's
@@ -62,7 +67,16 @@ Adopted directly from the Pegboard plugin's pattern:
   defaults for a *new* wall — the same dual-persistence split Pegboard
   itself uses (`default_dimensions` vs `pegboard_history`).
 - `default_data` + `merge_data()` mean a field added later won't break
-  editing walls created before it existed.
+  editing walls created before it existed: a wall saved before the
+  carcass-thickness option reopens at 16.5mm. Each run starts from a
+  fresh copy of `default_data` (v1.1), so one wall's settings can't leak
+  into the next run or into an older wall being edited.
+
+## Test
+
+```
+lua5.3 tests/check_joinery_wall.lua    # from the repo root; 16 checks (carcass thickness, presets, Custom, old walls, layout)
+```
 
 ## Grouping
 

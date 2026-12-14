@@ -2,7 +2,7 @@
 <plugin xmlns="http://xmlns.pytha.com/plugin_config/1.0">
   <header>
     <guid>dc89bfcf-a4f5-4e9c-a719-2df2787a7020</guid>
-    <version>1.0</version>
+    <version>1.1</version>
     <pytha-version>26.0</pytha-version>
     <name>Block to Joinery Wall</name>
     <description>Converts a reference block into a framed joinery wall (top/bottom plates, ribs, optional face skins and rib holes).</description>

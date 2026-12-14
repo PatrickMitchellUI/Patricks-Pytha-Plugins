@@ -2,7 +2,7 @@
 -- ---------------------------------------------------------------------
 -- Select an existing block/cube part representing the overall wall
 -- envelope (Length x Depth x Height), and rebuild it as a framed
--- joinery wall out of 16.5mm material:
+-- joinery wall (carcass thickness selectable, 16.5mm by default):
 --   * Top Plate / Bottom Plate -- run the FULL length, capping the
 --     frame at the very top and bottom of the height.
 --   * N ribs -- vertical members let in BETWEEN the two plates,
@@ -15,6 +15,9 @@
 -- geometry as you edit them.
 --
 -- PROMPTED VARIABLES
+--   * Carcass thickness -- thickness of the Top Plate, Bottom Plate and
+--     every rib. Drop list of common sizes (16.5 / 18 / 25 / 33) or
+--     Custom with its own box (NOTE 3).
 --   * Number of ribs   -- count of vertical ribs between the plates.
 --     0 is valid (bare top/bottom plates, no studs). Not explicitly
 --     requested, but added since the ribs can't be built without a
@@ -39,9 +42,12 @@
 --     that matters here) -- if that's backwards once built, just
 --     swap which toggle/thickness you're using for which physical
 --     side.
---  3) MATERIAL_THICKNESS (16.5mm) applies to the Top Plate, Bottom
+--  3) The carcass thickness (data.frame_thickness, default
+--     MATERIAL_THICKNESS = 16.5mm) applies to the Top Plate, Bottom
 --     Plate, and every rib. Front/Back face thickness are independent
 --     dialog fields, defaulted to 16.5mm but freely adjustable.
+--     Walls saved before this option existed have no frame_thickness in
+--     their history and rebuild at 16.5mm.
 --  4) Rib placement: for N >= 2, ribs sit AT both ends (flush with
 --     the plates' own ends) plus evenly spaced between them, matching
 --     standard stud-wall framing practice (end studs support the
@@ -139,7 +145,8 @@
 -- ---------------------------------------------------------------------
 
 local SETTINGS_KEY = "block_to_joinery_wall_settings"
-local MATERIAL_THICKNESS = 16.5       -- Top Plate, Bottom Plate, and every rib (NOTE 3)
+local MATERIAL_THICKNESS = 16.5       -- default carcass thickness: Top Plate, Bottom Plate, every rib (NOTE 3)
+local CARCASS_SIZES = { 16.5, 18, 25, 33 } -- drop-list presets (33 = 2 x 16.5); last entry is "Custom"
 local DEFAULT_MATERIAL = "White_PB_1" -- material name applied to every created part (NOTE 6)
 
 local TYPE_TOP_PLATE    = "Wall_Top_Plate"
@@ -164,6 +171,7 @@ default_data = {
     min = {0, 0, 0},
     max = {0, 0, 0},
     rib_count = 4,
+    frame_thickness = MATERIAL_THICKNESS,
     front_on = true,
     front_thickness = MATERIAL_THICKNESS,
     back_on = true,
@@ -181,6 +189,23 @@ function merge_data(merge_from, merge_to)
     end
 end
 
+-- A fresh copy of default_data for each run. Using default_data itself
+-- (as before) let one wall's settings leak into the next run and into
+-- older walls reopened with Edit whose history lacks a newer field.
+local function fresh_data()
+    local d = {}
+    for k, v in pairs(default_data) do
+        if type(v) == "table" then
+            local t = {}
+            for i, x in pairs(v) do t[i] = x end
+            d[k] = t
+        else
+            d[k] = v
+        end
+    end
+    return d
+end
+
 function main()
     local selection = pyux.select_part(false, pyloc "Select the reference block")
     if selection == nil then
@@ -191,7 +216,7 @@ function main()
     local bbox = pytha.get_element_bounding_box(block)
     local mn, mx = bbox[1], bbox[2]
 
-    local data = default_data
+    local data = fresh_data()
 
     -- Auto-detect depth axis: whichever horizontal axis is SHORTER
     -- (NOTE 2). No face pick needed.
@@ -219,6 +244,7 @@ function main()
 
     pyio.save_values(SETTINGS_KEY, {
         rib_count = data.rib_count,
+        frame_thickness = data.frame_thickness,
         front_on = data.front_on,
         front_thickness = data.front_thickness,
         back_on = data.back_on,
@@ -236,7 +262,7 @@ end
 -- for editing lands here instead of main(), with its OWN settings
 -- restored rather than the global last-used ones.
 function edit_wall(element)
-    local data = default_data
+    local data = fresh_data()
     local loaded_data = pytha.get_element_history(element, "wall_history")
     if loaded_data == nil then
         pyui.alert(pyloc "No data found")
@@ -250,6 +276,27 @@ end
 
 function wall_dialog(dialog, data)
     dialog:set_window_title(pyloc "Block to Joinery Wall")
+
+    dialog:create_label(1, pyloc "Carcass thickness")
+    local carcass_list = dialog:create_drop_list({2, 3})
+    local carcass_box = dialog:create_text_box(4, pyui.format_length(data.frame_thickness))
+    for _, size in ipairs(CARCASS_SIZES) do
+        carcass_list:insert_control_item(pyui.format_length(size))
+    end
+    carcass_list:insert_control_item(pyloc "Custom")
+    local function preset_index(value)
+        for i, size in ipairs(CARCASS_SIZES) do
+            if math.abs(size - value) < 1e-6 then return i end
+        end
+        return #CARCASS_SIZES + 1 -- Custom
+    end
+    local function sync_carcass()
+        local i = preset_index(data.frame_thickness)
+        carcass_list:set_control_selection(i)
+        carcass_box:set_control_text(pyui.format_length(data.frame_thickness))
+        if i <= #CARCASS_SIZES then carcass_box:disable_control() else carcass_box:enable_control() end
+    end
+    sync_carcass()
 
     dialog:create_label(1, pyloc "Number of ribs")
     local ribs_box = dialog:create_text_box(2, tostring(math.floor(data.rib_count)))
@@ -287,6 +334,24 @@ function wall_dialog(dialog, data)
 
     dialog:create_ok_button(1)
     dialog:create_cancel_button(2)
+
+    carcass_list:set_on_change_handler(function(text, index)
+        if CARCASS_SIZES[index] then
+            data.frame_thickness = CARCASS_SIZES[index]
+            sync_carcass()
+            build_wall(data)
+        else
+            carcass_box:enable_control() -- Custom: type the size in the box
+        end
+    end)
+
+    carcass_box:set_on_change_handler(function(text)
+        local value = pyui.parse_length(text)
+        if value ~= nil and value > 0 then
+            data.frame_thickness = value
+            build_wall(data)
+        end
+    end)
 
     ribs_box:set_on_change_handler(function(text)
         local value = tonumber(text)
@@ -460,13 +525,14 @@ function build_wall(data)
     local L = len_hi - len_lo
     local D = depth_hi - depth_lo
     local H = z1 - z0
-    local MT = MATERIAL_THICKNESS
+    local MT = data.frame_thickness or MATERIAL_THICKNESS
     local N = data.rib_count
 
     local FT = data.front_on and (data.front_thickness or 0) or 0
     local BT = data.back_on and (data.back_thickness or 0) or 0
 
-    if (data.front_on and (data.front_thickness == nil or data.front_thickness <= 0))
+    if MT <= 0
+        or (data.front_on and (data.front_thickness == nil or data.front_thickness <= 0))
         or (data.back_on and (data.back_thickness == nil or data.back_thickness <= 0))
         or (D - FT - BT) <= 0
         or (H - 2 * MT) <= 0

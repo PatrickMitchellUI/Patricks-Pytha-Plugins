@@ -23,7 +23,7 @@
 | [**Door Gap Wizard**](plugins/Door%20Gap%20Wizard/) | Sets the gaps between doors and drawer fronts, and the reveals to the carcass, in one live dialog | v0.5.1 | ✅ |
 | [**Box to Cabinet Run**](plugins/Box%20to%20Cabinet%20Run/) | Splits a block into a run of cabinets on one kicker and one benchtop, each cabinet configurable | v1.1 | ❌ |
 | [**Block to Standard Kicker**](plugins/Block%20to%20Standard%20Kicker/) | Turns a block into a toe-kick ladder frame with L-shaped ribs, named for Type Automatic | v1.0 | ✅ |
-| [**Block to Joinery Wall**](plugins/Block%20to%20Joinery%20Wall/) | Turns a block into a framed stud wall with optional face skins and holes through the ribs | v1.0 | ✅ |
+| [**Block to Joinery Wall**](plugins/Block%20to%20Joinery%20Wall/) | Turns a block into a framed stud wall with optional face skins and holes through the ribs | v1.1 | ✅ |
 | [**Cube to 6-Sided Box**](plugins/Cube%20to%206-Sided%20Box/) | Turns a cube into a six-panel carcass with a choice of which panels run full size | v1.0 | 🤏🏼 |
 | [**DAP Relay**](tools/dap-relay/) | Links a Claude session to PYTHA's Lua debugger on another PC, through GitHub, with nothing installed but one Python file | v0.1 | – |
 
@@ -82,10 +82,11 @@ L-shaped end and internal ribs (webs stop 10 mm off the floor, 90 mm feet).
 
 ### Block to Joinery Wall
 
-Pick a block and get a framed joinery wall in 16.5 mm material: top and
-bottom plates, evenly spaced ribs, optional front and back skins (each with
-its own thickness), and optional holes through the ribs for services.
+Pick a block and get a framed joinery wall: top and bottom plates, evenly
+spaced ribs, optional front and back skins (each with its own thickness), and
+optional holes through the ribs for services.
 
+- **Carcass thickness:** 16.5 (default), 18, 25, 33 or any custom size for the plates and ribs
 - **Rib holes:** size, quantity and position (top, middle, bottom, spread), always clear of the plates
 - **Edit later:** select the wall and press *Edit* to reopen it with its own settings
 
@@ -151,6 +152,7 @@ relay against a fake GitHub and a fake PYTHA debugger:
 ```bash
 lua5.3 tests/check_door_gaps.lua                 # Door Gap Wizard: 66 checks
 lua5.3 tests/check_cabinet_run.lua               # Box to Cabinet Run: 20 checks
+lua5.3 tests/check_joinery_wall.lua              # Block to Joinery Wall: 16 checks
 python3 -I tools/dap-relay/tests/test_bridge.py  # DAP relay end to end: 23 checks
 ```
 
