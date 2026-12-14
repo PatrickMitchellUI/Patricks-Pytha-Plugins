@@ -27,14 +27,6 @@
 
 **Safety Level:** ✅ Used in Production · 🤏🏼 Use With Caution · ❌ Buggy / Unsafe For Production · – Not yet rated
 
----|---|---|
-| [**Door Gap Wizard**](plugins/Door%20Gap%20Wizard/) | Sets the gaps between doors and drawer fronts, and the reveals to the carcass, in one live dialog | v0.4.1, in use on V26 |
-| [**Box to Cabinet Run**](plugins/Box%20to%20Cabinet%20Run/) | Splits a block into a run of cabinets on one kicker and one benchtop, each cabinet configurable | v1.1, not yet tried in PYTHA |
-| [**Block to Standard Kicker**](plugins/Block%20to%20Standard%20Kicker/) | Turns a block into a toe-kick ladder frame with L-shaped ribs, named for Type Automatic | v1.0 |
-| [**Block to Joinery Wall**](plugins/Block%20to%20Joinery%20Wall/) | Turns a block into a framed stud wall with optional face skins and holes through the ribs | v1.0, latest fixes not yet tried in PYTHA |
-| [**Cube to 6-Sided Box**](plugins/Cube%20to%206-Sided%20Box/) | Turns a cube into a six-panel carcass with a choice of which panels run full size | v1.0 |
-| [**DAP Relay**](tools/dap-relay/) | Links a Claude session to PYTHA's Lua debugger on another PC, through GitHub, with nothing installed but one Python file | v0.1, tested offline |
-
 ---
 
 ## Plugins
