@@ -24,6 +24,9 @@ pytha.stretch_element = function(e, dims, opt)
     end
 end
 local ctrls = {}
+local hl, hl_last = {}, {}    -- size overlay (pyux.highlight_line)
+pyux.highlight_line = function(c1, c2, opt) table.insert(hl, { c1 = c1, c2 = c2, text = opt and opt.text }) end
+pyux.clear_highlights = function() if #hl > 0 then hl_last = hl end; hl = {} end
 local scene = {}   -- carcass parts visible to enumerate_parts (doors added per run)
 pytha.enumerate_parts = function()
     local list = {}
@@ -140,7 +143,8 @@ check(near(t2.bbox[1][1] - t1.bbox[2][1], 2) and near(t3.bbox[1][1] - t2.bbox[2]
 --     Flush leaves open edges as drawn, Half returns to half the gap
 t1, t2, t3 = door(0, 600, 0, 700), door(600, 1200, 0, 700), door(1200, 1800, 0, 700)
 run({ t1, t2, t3 }, gap_settings(2, 2))
-local rb_half, rb_flush, rb_custom = ctrl("create_radio_button", 1), ctrl("create_linked_radio_button", 1), ctrl("create_linked_radio_button", 2)
+local rb_half, rb_equal, rb_flush, rb_custom = ctrl("create_radio_button", 1), ctrl("create_linked_radio_button", 1),
+    ctrl("create_linked_radio_button", 2), ctrl("create_linked_radio_button", 3)
 check(not ctrl("create_text_box", 3).enabled, "3d reveal boxes greyed unless Custom")
 rb_custom.on_click(true)
 check(near(t1.bbox[1][1], 1), "3d Custom starts from the current reveal (1 = half of 2)")
@@ -182,7 +186,7 @@ check(presets.selection == 1, "3f now matches shop standard")
 check(type(S.store["door_gaps_presets"]) == "table" and near(S.store["door_gaps_presets"][1].side, 2.5), "3f saved with save_values")
 S.store["door_gaps_presets"] = nil
 
--- 3g) A real run: carcass 0..2400 (16.5 ends, top/bottom panels) behind
+-- 3g) Patrick's run: carcass 0..2400 (16.5 ends, top/bottom panels) behind
 --     doors drawn with 1.5 reveals and 3 mm joints. Half of a 1.5 gap must
 --     give 0.75 from the CARCASS, not 0.75 more than drawn.
 local function block(x0, x1, y0, y1, z0, z1) return { kind = "block", bbox = { { x0, y0, z0 }, { x1, y1, z1 } } } end
@@ -209,13 +213,73 @@ check(near(k1.bbox[1][1], 1.5) and near(k4.bbox[2][1], 2398.5), "3g shop standar
 check(near(k1.bbox[1][3], 1.5) and near(k1.bbox[2][3], 718.5), "3g shop standard: top/bottom 1.5")
 check(near(k2.bbox[1][1] - k1.bbox[2][1], 1.5), "3g shop standard: joints 1.5")
 check(near(w(k1, 1), 597.75) and near(w(k2, 1), 598.5), "3g end doors 597.75, middle 598.5")
-ctrl("create_linked_radio_button", 1).on_click(true)            -- Flush
+ctrl("create_linked_radio_button", 2).on_click(true)            -- Flush
 check(near(k1.bbox[1][1], 0) and near(k1.bbox[2][3], 720), "3g flush: flush with carcass")
+ctrl("create_linked_radio_button", 1).on_click(true)            -- Equal
+check(near(k1.bbox[1][1], 1.5) and near(k4.bbox[2][1], 2398.5) and near(k1.bbox[2][3], 718.5), "3g equal: reveals = gap (1.5)")
+ctrl("create_text_box", 1).on_change("2")
+check(near(k1.bbox[1][1], 2) and near(k2.bbox[1][1] - k1.bbox[2][1], 2), "3g equal follows the gap (2 / 2)")
+ctrl("create_text_box", 1).on_change("1.5")
+check(ctrl("create_drop_list", 1).selection == 1, "3g 1.5 + Equal is the Shop standard preset")
+
+-- 3h) size overlay: one chain along the top: reveal, door, gap ... door, reveal
+local texts = {}
+for _, h in ipairs(hl) do table.insert(texts, h.text) end
+check(table.concat(texts, " ") == "1.5 597.75 1.5 598.5 1.5 598.5 1.5 597.75 1.5", "3h overlay chain: " .. table.concat(texts, " "))
+check(hl[1] and near(hl[1].c1[1], 0) and near(hl[1].c2[1], 1.5) and near(hl[1].c1[3], 718.5 + 60) and near(hl[1].c1[2], 0),
+      "3h overlay sits 60 above the top, on the front face, starting at the carcass edge")
+ctrl("create_check_box", 3).on_click(false)                    -- Show sizes off
+check(#hl == 0, "3h unticking 'Show sizes' clears the overlay")
+ctrl("create_check_box", 3).on_click(true)
+check(#hl == 9, "3h ticking it draws it again")
+scene = {}
+
+-- 3i) Real model (an outfeed table): INSET doors in line with the end
+--     panels, with a division behind the joint. v0.5 took the division as
+--     the left door's carcass edge and collapsed the door to 10 mm.
+--     Part boxes from the real model.
+local outfeed = {
+    { "Top",         { 4813.34, 0.0, 923.7 }, { 6313.34, 550.0, 940.0 } },
+    { "End_LH",      { 4813.34, 0.0, 30.0 }, { 4829.64, 550.0, 923.7 } },
+    { "End_RH",      { 6147.04, 0.0, 30.0 }, { 6163.34, 550.0, 923.7 } },
+    { "Bottom",      { 4829.64, 0.0, 100.0 }, { 6147.04, 550.0, 116.3 } },
+    { "Back",        { 4829.64, 533.7, 116.3 }, { 6147.04, 550.0, 923.7 } },
+    { "Div",         { 5472.04, 18.0, 116.3 }, { 5488.34, 533.7, 923.7 } },
+    { "Adj_Shelf",   { 4830.64, 18.0, 511.85 }, { 5471.04, 533.7, 528.15 } },
+    { "Fixed_Shelf", { 5488.34, 18.0, 548.6 }, { 6147.04, 533.7, 564.9 } },
+    { "Door_LH",     { 4831.64, -3.3, 117.3 }, { 5480.19, 15.0, 922.7 } },
+    { "DBottom",     { 5500.94, 17.9, 127.3 }, { 6134.24, 517.9, 143.6 } },
+    { "DSide",       { 5500.94, 17.9, 143.6 }, { 5517.24, 517.9, 543.6 } },
+    { "DSide",       { 6117.94, 17.9, 143.6 }, { 6134.24, 517.9, 543.6 } },
+    { "DFront",      { 5517.24, 17.9, 143.6 }, { 6117.94, 34.2, 543.6 } },
+    { "DBack",       { 5517.24, 501.6, 143.6 }, { 6117.94, 517.9, 543.6 } },
+    { "DF1",         { 5484.19, -0.6, 118.3 }, { 6145.04, 15.7, 564.9 } },
+    { "Brace",       { 6163.34, 172.47, 773.7 }, { 6313.34, 188.77, 923.7 } },
+    { "Brace",       { 6163.34, 361.23, 773.7 }, { 6313.34, 377.53, 923.7 } },
+}
+scene = {}
+local od = {}
+for _, r in ipairs(outfeed) do
+    local e = { kind = "block", name = r[1], bbox = { { r[2][1], r[2][2], r[2][3] }, { r[3][1], r[3][2], r[3][3] } } }
+    if r[1] == "Door_LH" or r[1] == "DF1" then od[r[1]] = e else table.insert(scene, e) end
+end
+run({ od.Door_LH, od.DF1 }, gap_settings(1.5, 1.5, 1.5))      -- 1.5 gaps, 1.5 reveals (= Shop standard)
+local L, R = od.Door_LH.bbox, od.DF1.bbox
+check(S.last_data.stats.clamped == 0, "3i no panel collapses to the minimum size")
+check(near(L[1][1], 4829.64 + 1.5) and near(R[2][1], 6147.04 - 1.5), "3i inset ends: 1.5 from the end panels' inner faces")
+check(near(R[1][1] - L[2][1], 1.5), "3i joint over the division: 1.5")
+check(near(L[1][3], 116.3 + 1.5) and near(L[2][3], 923.7 - 1.5), "3i door: 1.5 from Bottom and Top")
+check(near(R[1][3], 116.3 + 1.5) and near(R[2][3], 564.9 - 1.5), "3i drawer front: 1.5 from Bottom, 1.5 below the shelf top")
+check(S.last_data.stats.no_carcass == 0, "3i a carcass edge found for every open edge")
 scene = {}
 
 -- 4) stack of three drawer fronts touching in Z
 local f1, f2, f3 = door(0, 450, 0, 200), door(0, 450, 200, 400), door(0, 450, 400, 700)
 run({ f1, f2, f3 }, gap_settings(3, 3))
+check(#hl == 0 and #hl_last > 0, "4 overlay cleared when the dialog closes with OK")
+local vt = {}
+for _, h in ipairs(hl_last) do if h.c1[3] ~= h.c2[3] then table.insert(vt, h.text) end end
+check(table.concat(vt, " ") == "197 3 197 3 297", "4 stacked overlay chain up the drawer bank: " .. table.concat(vt, " "))
 check(near(f2.bbox[1][3] - f1.bbox[2][3], 3) and near(f3.bbox[1][3] - f2.bbox[2][3], 3), "4 stacked gaps = 3")
 check(near(mid(f2, 3), 300), "4 middle front midpoint fixed")
 

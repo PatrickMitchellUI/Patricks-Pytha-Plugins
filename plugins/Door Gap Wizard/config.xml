@@ -2,7 +2,7 @@
 <plugin xmlns="http://xmlns.pytha.com/plugin_config/1.0">
   <header>
     <guid>6c1d7e52-3f0a-4b8e-9a41-d2f57c0e8b93</guid>
-    <version>0.4.1</version>
+    <version>0.5.1</version>
     <pytha-version>26.0</pytha-version>
     <name>Door Gap Wizard</name>
     <description>Sets the gap between selected door and drawer-front panels. Each panel grows or shrinks equally on both sides, so its midpoint never moves.</description>
